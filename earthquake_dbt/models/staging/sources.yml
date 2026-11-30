@@ -1,0 +1,7 @@
+version: 2
+
+sources:
+  - name: usgs
+    schema: public
+    tables:
+      - name: earthquake_events
