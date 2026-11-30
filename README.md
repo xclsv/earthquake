@@ -190,6 +190,7 @@ Reproduce:
   feed taken on 2026-11-24, 21.3% of events were still `automatic`, and the
   median time between an event and its last update was 44+ hours for
   `reviewed` events. Run `python exploration/explore.py` to see current values.
+- Over almost three years of history, USGS reports 15 event types, not 6 as seen in a single month. The event_type test warns about unknown types instead of failing, since new types are expected rather than errors.
 
 ### Comparing two snapshots of the feed
 
