@@ -1,0 +1,55 @@
+version: 2
+
+models:
+  - name: stg_earthquake_events
+    description: >
+      One row per seismic event from USGS, with readable column names
+      and derived flags. Includes all event types, not only earthquakes.
+    columns:
+      - name: event_id
+        description: Stable USGS event identifier.
+        data_tests:
+          - unique
+          - not_null
+
+      - name: event_time
+        description: When the event happened (UTC).
+        data_tests:
+          - not_null
+
+      - name: longitude
+        data_tests:
+          - not_null
+
+      - name: latitude
+        data_tests:
+          - not_null
+
+      - name: review_status
+        description: automatic, reviewed or deleted.
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: ['automatic', 'reviewed', 'deleted']
+
+      - name: magnitude_class
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ['micro', 'minor', 'light', 'moderate',
+                         'strong', 'major', 'great', 'unknown']
+
+      - name: event_type
+        description: Type of event reported by USGS (earthquake, quarry blast, ...).
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ['earthquake', 'quarry blast', 'explosion',
+                         'other event', 'ice quake', 'landslide',
+                         'mine collapse', 'meteorite', 'volcanic eruption',
+                         'chemical explosion', 'rockslide', 'accidental explosion',
+                         'experimental explosion', 'mining explosion', 'sonic boom']
+              config:
+                severity: warn
