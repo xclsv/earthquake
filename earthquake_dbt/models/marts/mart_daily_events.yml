@@ -1,0 +1,15 @@
+version: 2
+
+models:
+  - name: mart_daily_events
+    description: >
+      One row per day (UTC) with event counts. The current day is
+      incomplete, see is_complete_day.
+    columns:
+      - name: event_date_utc
+        data_tests:
+          - unique
+          - not_null
+      - name: all_events
+        data_tests:
+          - not_null
