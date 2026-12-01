@@ -48,20 +48,35 @@ over the last 30 days. Built in Metabase on top of the dbt marts.
 
 ## Current architecture
 
-    USGS feed (all_day)          USGS FDSN Event API
-            │ every 15 min               │ monthly + backfill
-            ▼                            ▼
-    ┌──────────────────── Docker Compose ────────────────────┐
-    │                                                        │
-    │   Airflow (standalone, LocalExecutor)                  │
-    │   UI: http://localhost:8080                            │
-    │     │ fetch                              │ load        │
-    │     ▼                                    ▼             │
-    │   RustFS (S3 API)  ────── read ──▶     Postgres        │
-    │   bucket earthquake-raw                ├── earthquake  │
-    │   console: localhost:9001              └── airflow     │
-    │                                                        │
-    └────────────────────────────────────────────────────────┘
+```mermaid
+flowchart TB
+    feed["USGS feed<br/>all_day, every 15 min"]
+    fdsn["FDSN Event API<br/>monthly + backfill"]
+
+    subgraph docker["Docker Compose"]
+        subgraph airflow["Airflow (standalone, LocalExecutor) · :8080"]
+            inc["earthquake_incremental<br/>every 15 min"]
+            mon["earthquake_monthly<br/>1st of month + catchup"]
+        end
+        rustfs[("RustFS (S3 API) · :9000 / :9001<br/>bucket earthquake-raw<br/>raw GeoJSON")]
+        subgraph pg["Postgres · :5432"]
+            raw[("public.earthquake_events<br/>loaded events")]
+            analytics[("analytics<br/>staging + marts")]
+            meta[("airflow, metabase<br/>metadata DBs")]
+        end
+        metabase["Metabase · :3000<br/>reads analytics only"]
+    end
+
+    dbt["dbt<br/>runs locally for now"]
+
+    feed --> inc
+    fdsn --> mon
+    inc -- fetch --> rustfs
+    mon -- fetch --> rustfs
+    rustfs -- load --> raw
+    raw --> dbt --> analytics
+    analytics --> metabase
+```
 
 - Every 15 minutes, the `earthquake_incremental` DAG fetches the `all_day`
   feed, stores the raw response in object storage and loads it into Postgres.
@@ -120,6 +135,10 @@ regardless of where they came from.
             ▼
     mart_daily_events             table: event counts per day (UTC)
     mart_data_quality             table: reviewed share and update delay per day
+
+![dbt lineage graph](docs/images/dbt_lineage.png)
+
+*Lineage graph from `dbt docs`: source → staging → marts.*
 
 - Staging keeps one row per event and does not filter: marts decide
   which event types they need.

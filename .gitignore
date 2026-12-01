@@ -5,3 +5,4 @@ __pycache__/
 data/
 test.py
 logs/
+.DS_Store
