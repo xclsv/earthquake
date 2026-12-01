@@ -191,6 +191,12 @@ Reproduce:
   median time between an event and its last update was 44+ hours for
   `reviewed` events. Run `python exploration/explore.py` to see current values.
 - Over almost three years of history, USGS reports 15 event types, not 6 as seen in a single month. The event_type test warns about unknown types instead of failing, since new types are expected rather than errors.
+- **Review progress depends on the network, not only on the event age.**
+  In late November 2026, events from the `nc` network (Northern California)
+  were still 0% reviewed after a week, while `ci`, `tx`, `us` reached 100%
+  within days. Alaska (`ak`) reviewed Nov 24–25 (96–97%) before Nov 21–23
+  (6–34%), so reviews are not processed in date order. A single daily
+  "reviewed %" is misleading; it should be broken down by network.
 
 ### Comparing two snapshots of the feed
 
