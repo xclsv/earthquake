@@ -1,0 +1,14 @@
+version: 2
+
+models:
+  - name: mart_data_quality
+    description: >
+      Daily data quality metrics: share of events reviewed by seismologists
+      and median time between an event and its last update.
+    columns:
+      - name: event_date_utc
+        data_tests:
+          - unique
+          - not_null
+      - name: reviewed_pct
+        description: Percentage of events with status reviewed.
