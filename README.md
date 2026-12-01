@@ -16,8 +16,14 @@ and a dashboard.
 
 ## Status
 
-Stage 1 complete: ~415k events since January 2024, updated every 15 minutes.
-Raw responses are stored in S3-compatible object storage. Next: stage 2 (dbt and dashboard).
+Stage 2 in progress: dbt models and a Metabase dashboard are ready, next: running dbt from Airflow.
+
+## Dashboard
+
+![Metabase dashboard](docs/images/dashboard.png)
+
+Daily earthquakes, M4.5+ events and a map of strong earthquakes
+over the last 30 days. Built in Metabase on top of the dbt marts.
 
 ## Roadmap
 
@@ -30,7 +36,13 @@ Raw responses are stored in S3-compatible object storage. Next: stage 2 (dbt and
   - [x] Airflow DAG for incremental loading
   - [x] Backfill via FDSN API
   - [x] Raw storage in S3-compatible object storage (RustFS)
-- [ ] Stage 2: dbt models, data tests, Metabase dashboard
+- [ ] Stage 2: dbt models, data tests, Metabase dashboard 🚧 *in progress*
+  - [x] dbt project and staging model
+  - [x] Data tests and source freshness
+  - [x] Daily events and data quality marts
+  - [x] Metabase dashboard
+  - [ ] Data quality mart by network
+  - [ ] Run dbt from Airflow
 - [ ] Stage 3: Streaming ingestion with Kafka (producer + consumer)
 - [ ] Stage 4: Daily reconciliation of late updates, pipeline monitoring
 
@@ -68,6 +80,11 @@ Raw responses are stored in S3-compatible object storage. Next: stage 2 (dbt and
 - The loader (`pipeline/load_snapshot.py`) writes to a temporary staging
   table and upserts into `earthquake_events` by `event_id`, only if the
   incoming version has a newer `updated_at`.
+- dbt transforms the loaded events inside Postgres: a staging view with
+  readable names and derived flags, and marts materialized as tables.
+- Metabase reads only the `analytics` schema, so dashboards are built
+  on tested dbt models, not on raw tables. Dashboards are stored in the
+  Metabase application database, not in git; calculation logic lives in dbt.
 
 ## Pipelines
 
@@ -93,6 +110,22 @@ regardless of where they came from.
 - Before downloading, it checks the number of events via the API `count`
   method and fails with a clear error if a month exceeds the API limit
   of 20,000 events.
+
+## Data models (dbt)
+
+    public.earthquake_events      source, loaded by Airflow
+            ▼
+    stg_earthquake_events         view: renamed columns, flags
+                                  (is_earthquake, is_m45_plus, magnitude_class)
+            ▼
+    mart_daily_events             table: event counts per day (UTC)
+    mart_data_quality             table: reviewed share and update delay per day
+
+- Staging keeps one row per event and does not filter: marts decide
+  which event types they need.
+- Tests: unique and not-null keys, accepted values for statuses, event
+  types and magnitude classes, coordinate ranges, source freshness, and
+  a reconciliation test between the daily mart and staging.
 
 ## How to run
 
@@ -125,6 +158,18 @@ Requirements: Docker (with at least 4 GB of memory available), Python 3.
          https://earthquake.usgs.gov/earthquakes/feed/v1.0/summary/all_month.geojson
        python pipeline/load_snapshot.py data/snapshot.geojson
 
+5. Build dbt models and run tests:
+
+       cd earthquake_dbt
+       set -a; source ../.env; set +a
+       dbt build
+
+   dbt does not read `.env` itself, so the variables are exported first.
+
+6. Open Metabase at http://localhost:3000, create an admin account and
+   connect the database: host `postgres`, port `5432`, database
+   `earthquake`, credentials from `.env`, schemas: only `analytics`.
+
 Recommended after the first start: load the all_month feed once to fill the current month (see Design decisions).
 
 To recreate everything from scratch (deletes all data):
@@ -143,6 +188,8 @@ To recreate everything from scratch (deletes all data):
     requirements-airflow.txt  Python dependencies for the Airflow image
     requirements.txt          Python dependencies for local scripts
     .env.example              Template for passwords and connection settings
+    earthquake_dbt/           dbt project: staging models, marts, tests
+    docs/images/              Screenshots for README
 
 ## Design decisions
 
